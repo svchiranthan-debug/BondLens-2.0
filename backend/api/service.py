@@ -23,6 +23,10 @@ from backtesting.engine import WalkForwardBacktestEngine
 from analytics.provenance import DataProvenanceEngine
 
 
+import threading
+_INSTANCE_LOCK = threading.Lock()
+
+
 class PlatformAnalyticsService:
     """
     Singleton platform coordinator managing analytical state and pipelines.
@@ -69,7 +73,9 @@ class PlatformAnalyticsService:
     @classmethod
     def get_instance(cls) -> "PlatformAnalyticsService":
         if cls._instance is None:
-            cls._instance = PlatformAnalyticsService()
+            with _INSTANCE_LOCK:
+                if cls._instance is None:
+                    cls._instance = PlatformAnalyticsService()
         return cls._instance
 
     def _enrich_universe(self):

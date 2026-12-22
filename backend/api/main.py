@@ -25,6 +25,14 @@ app.add_middleware(
 app.include_router(router)
 
 
+@app.on_event("startup")
+def _warm_up():
+    # Build the bond universe and models in the background after the port is open.
+    import threading
+    from api.service import PlatformAnalyticsService
+    threading.Thread(target=PlatformAnalyticsService.get_instance, daemon=True).start()
+
+
 @app.get("/health")
 def health():
     return {"status": "HEALTHY", "service": "BondLens"}

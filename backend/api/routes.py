@@ -9,7 +9,15 @@ from pydantic import BaseModel, Field
 from api.service import PlatformAnalyticsService
 
 router = APIRouter(prefix="/api")
-service = PlatformAnalyticsService.get_instance()
+
+
+class _LazyService:
+    """Builds the analytics on first use, so the web server can start listening immediately."""
+    def __getattr__(self, name):
+        return getattr(PlatformAnalyticsService.get_instance(), name)
+
+
+service = _LazyService()
 
 
 class PeerQueryRequest(BaseModel):

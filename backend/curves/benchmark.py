@@ -11,20 +11,9 @@ from scipy.interpolate import PchipInterpolator
 from .nelson_siegel import NelsonSiegelModel
 
 
-# Default realistic US Treasury Benchmark Curve (Tenors in years, yields in decimal)
-DEFAULT_TREASURY_BENCHMARK = [
-    {"tenor": "1M",  "years": 0.083, "yield": 0.0525},
-    {"tenor": "3M",  "years": 0.25,  "yield": 0.0515},
-    {"tenor": "6M",  "years": 0.50,  "yield": 0.0495},
-    {"tenor": "1Y",  "years": 1.0,   "yield": 0.0460},
-    {"tenor": "2Y",  "years": 2.0,   "yield": 0.0425},
-    {"tenor": "3Y",  "years": 3.0,   "yield": 0.0405},
-    {"tenor": "5Y",  "years": 5.0,   "yield": 0.0395},
-    {"tenor": "7Y",  "years": 7.0,   "yield": 0.0400},
-    {"tenor": "10Y", "years": 10.0,  "yield": 0.0410},
-    {"tenor": "20Y", "years": 20.0,  "yield": 0.0438},
-    {"tenor": "30Y", "years": 30.0,  "yield": 0.0435},
-]
+# Default benchmark: the real US Treasury par yield curve (dated snapshot, see data/market_snapshots.py)
+from data.market_snapshots import US_TREASURY_PAR_CURVE
+DEFAULT_TREASURY_BENCHMARK = US_TREASURY_PAR_CURVE["points"]
 
 
 class BenchmarkCurve:

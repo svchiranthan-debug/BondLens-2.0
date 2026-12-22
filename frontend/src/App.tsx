@@ -10,11 +10,14 @@ import { DataQualityView } from './components/DataQualityView';
 import { ProvenanceView } from './components/ProvenanceView';
 import { ScoringConfigModal } from './components/ScoringConfigModal';
 import { fetchOverview, fetchBonds } from './services/api';
-import { OverviewData, BondSummary } from './types';
+import { OverviewData, BondSummary, TabId } from './types';
+import { IndiaBondChecker } from './components/IndiaBondChecker';
+import { ValidationView } from './components/ValidationView';
+import { MarketDataView } from './components/MarketDataView';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<'overview' | 'surface3d' | 'screener' | 'analyst' | 'caseStudy' | 'backtest' | 'dataQuality' | 'provenance'>('overview');
-  const [selectedBondIsin, setSelectedBondIsin] = useState<string>('US000001108');
+  const [activeTab, setActiveTab] = useState<TabId>('india');
+  const [selectedBondIsin, setSelectedBondIsin] = useState<string>('');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
   // Global cached data
@@ -35,8 +38,8 @@ export function App() {
         // Ensure selected bond exists in universe or fallback
         const exists = bList.some(b => b.isin === selectedBondIsin);
         if (!exists) {
-          const defaultBond = bList.find(b => b.isin === 'US000001108') || bList[0];
-          setSelectedBondIsin(defaultBond.isin);
+          const top = ov.top_opportunities && ov.top_opportunities[0];
+          setSelectedBondIsin(top ? top.isin : bList[0].isin);
         }
       }
     } catch (err) {
@@ -75,6 +78,14 @@ export function App() {
       {/* Main Workstation Viewport */}
       <main className="flex-1 max-w-[1920px] w-full mx-auto p-3 sm:p-5 lg:p-6">
         
+        {activeTab === 'india' && <IndiaBondChecker />}
+
+        {activeTab === 'validation' && (
+          <ValidationView onSelectBond={(isin) => handleSelectBond(isin, true)} />
+        )}
+
+        {activeTab === 'marketData' && <MarketDataView />}
+
         {activeTab === 'overview' && (
           <DashboardOverview
             data={overview}
@@ -153,12 +164,12 @@ export function App() {
       <footer className="border-t border-border bg-white py-2.5 px-6 text-[11px] font-mono text-slate-500 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-2">
           <span className="w-2 h-2 rounded-full bg-fin-pos" />
-          <span className="text-graphite-800 font-semibold">BondLens • Fixed-Income Relative-Value & Mispricing Intelligence Platform • v1.2</span>
+          <span className="text-graphite-800 font-semibold">BondLens 2.0</span>
           <span className="text-borderDark">|</span>
-          <span>US Corporate Credit Universe ({bonds.length || 204} Securities)</span>
+          <span>{bonds.length || 204} demo bonds (fictional issuers) · real US Treasury & India G-sec curves</span>
         </div>
         <div className="text-slate-500 text-[10.5px]">
-          Econometric Fair Spread via Nelson-Siegel Base & Robust Huber Regression • Fully Audited Traceability
+          Educational tool. Not investment advice.
         </div>
       </footer>
 

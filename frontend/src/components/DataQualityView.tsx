@@ -81,8 +81,8 @@ export const DataQualityView: React.FC = () => {
           </div>
 
           <div className="p-3 bg-white border border-borderLight rounded-xs space-y-1 accent-strip-navy shadow-card hover:shadow-card-hover transition-all">
-            <span className="text-[10px] text-slate-500 uppercase font-medium">Securities Audited</span>
-            <div className="text-2xl font-bold text-graphite-900 mt-1">{report.total_securities_audited} issues</div>
+            <span className="text-[10px] text-slate-500 uppercase font-medium">Securities Checked</span>
+            <div className="text-2xl font-bold text-graphite-900 mt-1">{report.total_securities_audited} bonds</div>
             <div className="text-[10px] text-slate-400">100% universe coverage</div>
           </div>
 
@@ -181,7 +181,7 @@ export const DataQualityView: React.FC = () => {
               <tr>
                 <th className="w-24">Severity</th>
                 <th>Security / ISIN</th>
-                <th>Field Audited</th>
+                <th>Field Checked</th>
                 <th>Validation Rule Triggered</th>
                 <th className="text-right">Observed Value</th>
               </tr>

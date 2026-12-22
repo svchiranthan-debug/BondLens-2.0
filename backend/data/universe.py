@@ -1,8 +1,13 @@
 """
-Institutional Bond Universe Dataset & Generator.
-Clearly labelled realistic synthetic fixed-income security master
-spanning 120+ bonds across 7 industry sectors, ratings from AAA to B-,
-with realistic maturities, coupons, liquidity metrics, and market bid/ask quotes.
+Synthetic demo bond universe, calibrated to real market levels.
+
+* Issuers are FICTIONAL (no real company is described or valued here).
+* The benchmark curve is the real US Treasury par curve (dated snapshot).
+* Credit spreads by rating are anchored to real ICE BofA index OAS levels (dated snapshot),
+  plus a small tenor slope, a small sector effect and random noise.
+* A known minority of bonds receive a "planted" mispricing. The size of each planted
+  mispricing is kept OUTSIDE the bond records, so the valuation model never sees it.
+  The signal-validation engine then measures how many planted mispricings the model finds.
 """
 
 from datetime import date, timedelta
@@ -29,78 +34,78 @@ INV_RATING_NOTCH_MAP = {v: k for k, v in RATING_NOTCH_MAP.items()}
 # Representative institutional issuers across sectors
 ISSUER_DEFINITIONS = [
     # Technology
-    {"issuer": "Microsoft Corp", "sector": "Technology", "rating": "AAA", "seniority": "Senior Unsecured"},
-    {"issuer": "Apple Inc", "sector": "Technology", "rating": "AA+", "seniority": "Senior Unsecured"},
-    {"issuer": "Alphabet Inc", "sector": "Technology", "rating": "AA+", "seniority": "Senior Unsecured"},
-    {"issuer": "Cisco Systems", "sector": "Technology", "rating": "AA-", "seniority": "Senior Unsecured"},
-    {"issuer": "Oracle Corp", "sector": "Technology", "rating": "BBB", "seniority": "Senior Unsecured"},
-    {"issuer": "Broadcom Inc", "sector": "Technology", "rating": "BBB-", "seniority": "Senior Unsecured"},
-    {"issuer": "Intel Corp", "sector": "Technology", "rating": "BBB+", "seniority": "Senior Unsecured"},
-    {"issuer": "NVIDIA Corp", "sector": "Technology", "rating": "AA-", "seniority": "Senior Unsecured"},
-    {"issuer": "Dell Technologies", "sector": "Technology", "rating": "BBB", "seniority": "Senior Unsecured"},
-    {"issuer": "Western Digital", "sector": "Technology", "rating": "BB", "seniority": "Senior Unsecured"},
+    {"issuer": "Northwind Software", "sector": "Technology", "rating": "AAA", "seniority": "Senior Unsecured"},
+    {"issuer": "Cobaltline Systems", "sector": "Technology", "rating": "AA+", "seniority": "Senior Unsecured"},
+    {"issuer": "Arcadia Cloud Corp", "sector": "Technology", "rating": "AA+", "seniority": "Senior Unsecured"},
+    {"issuer": "Helixon Networks", "sector": "Technology", "rating": "AA-", "seniority": "Senior Unsecured"},
+    {"issuer": "Ledgerlake Software", "sector": "Technology", "rating": "BBB", "seniority": "Senior Unsecured"},
+    {"issuer": "Brightwave Semiconductor", "sector": "Technology", "rating": "BBB-", "seniority": "Senior Unsecured"},
+    {"issuer": "Quillon Microdevices", "sector": "Technology", "rating": "BBB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Vantagrid Computing", "sector": "Technology", "rating": "AA-", "seniority": "Senior Unsecured"},
+    {"issuer": "Silvermere Hardware", "sector": "Technology", "rating": "BBB", "seniority": "Senior Unsecured"},
+    {"issuer": "Redfern Storage", "sector": "Technology", "rating": "BB", "seniority": "Senior Unsecured"},
 
     # Financials
-    {"issuer": "JPMorgan Chase & Co", "sector": "Financials", "rating": "A-", "seniority": "Senior Unsecured"},
-    {"issuer": "Bank of America Corp", "sector": "Financials", "rating": "A-", "seniority": "Senior Unsecured"},
-    {"issuer": "Morgan Stanley", "sector": "Financials", "rating": "A-", "seniority": "Senior Unsecured"},
-    {"issuer": "Goldman Sachs Group", "sector": "Financials", "rating": "BBB+", "seniority": "Senior Unsecured"},
-    {"issuer": "Citigroup Inc", "sector": "Financials", "rating": "BBB+", "seniority": "Senior Unsecured"},
-    {"issuer": "Wells Fargo & Co", "sector": "Financials", "rating": "BBB+", "seniority": "Senior Unsecured"},
-    {"issuer": "BlackRock Inc", "sector": "Financials", "rating": "AA-", "seniority": "Senior Unsecured"},
-    {"issuer": "Capital One Financial", "sector": "Financials", "rating": "BBB", "seniority": "Senior Unsecured"},
-    {"issuer": "Ally Financial", "sector": "Financials", "rating": "BB+", "seniority": "Senior Unsecured"},
-    {"issuer": "Navient Corp", "sector": "Financials", "rating": "B+", "seniority": "Senior Unsecured"},
+    {"issuer": "Harbourgate Bancorp", "sector": "Financials", "rating": "A-", "seniority": "Senior Unsecured"},
+    {"issuer": "Meridian Union Bank", "sector": "Financials", "rating": "A-", "seniority": "Senior Unsecured"},
+    {"issuer": "Calderon Capital Markets", "sector": "Financials", "rating": "A-", "seniority": "Senior Unsecured"},
+    {"issuer": "Stonebridge Securities", "sector": "Financials", "rating": "BBB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Westhaven Financial", "sector": "Financials", "rating": "BBB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Ironbark Bank", "sector": "Financials", "rating": "BBB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Fenwick Asset Management", "sector": "Financials", "rating": "AA-", "seniority": "Senior Unsecured"},
+    {"issuer": "Larchmont Credit Corp", "sector": "Financials", "rating": "BBB", "seniority": "Senior Unsecured"},
+    {"issuer": "Pinecrest Auto Finance", "sector": "Financials", "rating": "BB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Ashby Student Lending", "sector": "Financials", "rating": "B+", "seniority": "Senior Unsecured"},
 
     # Energy & Utilities
-    {"issuer": "ExxonMobil Corp", "sector": "Energy", "rating": "AA-", "seniority": "Senior Unsecured"},
-    {"issuer": "Chevron Corp", "sector": "Energy", "rating": "AA-", "seniority": "Senior Unsecured"},
-    {"issuer": "ConocoPhillips", "sector": "Energy", "rating": "A-", "seniority": "Senior Unsecured"},
-    {"issuer": "Occidental Petroleum", "sector": "Energy", "rating": "BB+", "seniority": "Senior Unsecured"},
-    {"issuer": "NextEra Energy", "sector": "Utilities", "rating": "A-", "seniority": "Senior Unsecured"},
-    {"issuer": "Duke Energy Corp", "sector": "Utilities", "rating": "BBB+", "seniority": "Senior Unsecured"},
-    {"issuer": "Southern Company", "sector": "Utilities", "rating": "BBB+", "seniority": "Senior Unsecured"},
-    {"issuer": "Kinder Morgan", "sector": "Energy", "rating": "BBB", "seniority": "Senior Unsecured"},
-    {"issuer": "Transocean Ltd", "sector": "Energy", "rating": "B", "seniority": "Senior Secured"},
+    {"issuer": "Solenne Petroleum", "sector": "Energy", "rating": "AA-", "seniority": "Senior Unsecured"},
+    {"issuer": "Granite Ridge Energy", "sector": "Energy", "rating": "AA-", "seniority": "Senior Unsecured"},
+    {"issuer": "Westmarch Exploration", "sector": "Energy", "rating": "A-", "seniority": "Senior Unsecured"},
+    {"issuer": "Copperfield Oil & Gas", "sector": "Energy", "rating": "BB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Brightmeadow Power", "sector": "Utilities", "rating": "A-", "seniority": "Senior Unsecured"},
+    {"issuer": "Larkspur Electric", "sector": "Utilities", "rating": "BBB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Tidewater Utilities", "sector": "Utilities", "rating": "BBB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Prairieline Pipelines", "sector": "Energy", "rating": "BBB", "seniority": "Senior Unsecured"},
+    {"issuer": "Deepkeel Drilling", "sector": "Energy", "rating": "B", "seniority": "Senior Secured"},
 
     # Healthcare
-    {"issuer": "Johnson & Johnson", "sector": "Healthcare", "rating": "AAA", "seniority": "Senior Unsecured"},
-    {"issuer": "Pfizer Inc", "sector": "Healthcare", "rating": "A", "seniority": "Senior Unsecured"},
-    {"issuer": "Merck & Co", "sector": "Healthcare", "rating": "A+", "seniority": "Senior Unsecured"},
-    {"issuer": "AbbVie Inc", "sector": "Healthcare", "rating": "A-", "seniority": "Senior Unsecured"},
-    {"issuer": "UnitedHealth Group", "sector": "Healthcare", "rating": "A+", "seniority": "Senior Unsecured"},
-    {"issuer": "Eli Lilly & Co", "sector": "Healthcare", "rating": "A+", "seniority": "Senior Unsecured"},
-    {"issuer": "CVS Health Corp", "sector": "Healthcare", "rating": "BBB", "seniority": "Senior Unsecured"},
-    {"issuer": "Bausch Health", "sector": "Healthcare", "rating": "B-", "seniority": "Senior Secured"},
+    {"issuer": "Aldermoor Health Products", "sector": "Healthcare", "rating": "AAA", "seniority": "Senior Unsecured"},
+    {"issuer": "Kestrel Pharmaceuticals", "sector": "Healthcare", "rating": "A", "seniority": "Senior Unsecured"},
+    {"issuer": "Meridale Therapeutics", "sector": "Healthcare", "rating": "A+", "seniority": "Senior Unsecured"},
+    {"issuer": "Ostrava Biopharma", "sector": "Healthcare", "rating": "A-", "seniority": "Senior Unsecured"},
+    {"issuer": "Haverford Health Plans", "sector": "Healthcare", "rating": "A+", "seniority": "Senior Unsecured"},
+    {"issuer": "Linwood Biosciences", "sector": "Healthcare", "rating": "A+", "seniority": "Senior Unsecured"},
+    {"issuer": "Cornerway Pharmacy Group", "sector": "Healthcare", "rating": "BBB", "seniority": "Senior Unsecured"},
+    {"issuer": "Brackenridge Pharma", "sector": "Healthcare", "rating": "B-", "seniority": "Senior Secured"},
 
     # Industrials & Aerospace
-    {"issuer": "Caterpillar Inc", "sector": "Industrials", "rating": "A", "seniority": "Senior Unsecured"},
-    {"issuer": "Deere & Co", "sector": "Industrials", "rating": "A", "seniority": "Senior Unsecured"},
-    {"issuer": "Honeywell International", "sector": "Industrials", "rating": "A", "seniority": "Senior Unsecured"},
-    {"issuer": "Lockheed Martin", "sector": "Industrials", "rating": "A-", "seniority": "Senior Unsecured"},
-    {"issuer": "Boeing Co", "sector": "Industrials", "rating": "BBB-", "seniority": "Senior Unsecured"},
-    {"issuer": "General Electric", "sector": "Industrials", "rating": "BBB+", "seniority": "Senior Unsecured"},
-    {"issuer": "Delta Air Lines", "sector": "Industrials", "rating": "BB+", "seniority": "Senior Secured"},
-    {"issuer": "American Airlines", "sector": "Industrials", "rating": "B+", "seniority": "Senior Secured"},
+    {"issuer": "Ironvale Machinery", "sector": "Industrials", "rating": "A", "seniority": "Senior Unsecured"},
+    {"issuer": "Fieldstone Agri Equipment", "sector": "Industrials", "rating": "A", "seniority": "Senior Unsecured"},
+    {"issuer": "Corbeth Industrial Controls", "sector": "Industrials", "rating": "A", "seniority": "Senior Unsecured"},
+    {"issuer": "Skyward Defense Systems", "sector": "Industrials", "rating": "A-", "seniority": "Senior Unsecured"},
+    {"issuer": "Altamere Aerospace", "sector": "Industrials", "rating": "BBB-", "seniority": "Senior Unsecured"},
+    {"issuer": "Granfield Industries", "sector": "Industrials", "rating": "BBB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Bluecrest Airways", "sector": "Industrials", "rating": "BB+", "seniority": "Senior Secured"},
+    {"issuer": "Northstar Air Group", "sector": "Industrials", "rating": "B+", "seniority": "Senior Secured"},
 
     # Consumer & Retail
-    {"issuer": "Amazon.com Inc", "sector": "Consumer", "rating": "AA-", "seniority": "Senior Unsecured"},
-    {"issuer": "Walmart Inc", "sector": "Consumer", "rating": "AA", "seniority": "Senior Unsecured"},
-    {"issuer": "Home Depot", "sector": "Consumer", "rating": "A", "seniority": "Senior Unsecured"},
-    {"issuer": "Procter & Gamble", "sector": "Consumer", "rating": "AA-", "seniority": "Senior Unsecured"},
-    {"issuer": "Coca-Cola Co", "sector": "Consumer", "rating": "A+", "seniority": "Senior Unsecured"},
-    {"issuer": "PepsiCo Inc", "sector": "Consumer", "rating": "A+", "seniority": "Senior Unsecured"},
-    {"issuer": "Target Corp", "sector": "Consumer", "rating": "A", "seniority": "Senior Unsecured"},
-    {"issuer": "Ford Motor Co", "sector": "Consumer", "rating": "BB+", "seniority": "Senior Unsecured"},
-    {"issuer": "General Motors", "sector": "Consumer", "rating": "BBB", "seniority": "Senior Unsecured"},
-    {"issuer": "Royal Caribbean", "sector": "Consumer", "rating": "B", "seniority": "Senior Secured"},
+    {"issuer": "Parcelstream Commerce", "sector": "Consumer", "rating": "AA-", "seniority": "Senior Unsecured"},
+    {"issuer": "Everyday Mart Stores", "sector": "Consumer", "rating": "AA", "seniority": "Senior Unsecured"},
+    {"issuer": "Hearthstone Home Retail", "sector": "Consumer", "rating": "A", "seniority": "Senior Unsecured"},
+    {"issuer": "Brightleaf Household Goods", "sector": "Consumer", "rating": "AA-", "seniority": "Senior Unsecured"},
+    {"issuer": "Cascade Beverage Co", "sector": "Consumer", "rating": "A+", "seniority": "Senior Unsecured"},
+    {"issuer": "Summit Snacks & Drinks", "sector": "Consumer", "rating": "A+", "seniority": "Senior Unsecured"},
+    {"issuer": "Maplewood Department Stores", "sector": "Consumer", "rating": "A", "seniority": "Senior Unsecured"},
+    {"issuer": "Ridgeway Motor Co", "sector": "Consumer", "rating": "BB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Ardent Motors", "sector": "Consumer", "rating": "BBB", "seniority": "Senior Unsecured"},
+    {"issuer": "Seabreeze Cruise Lines", "sector": "Consumer", "rating": "B", "seniority": "Senior Secured"},
 
     # Telecommunications
-    {"issuer": "AT&T Inc", "sector": "Telecommunications", "rating": "BBB", "seniority": "Senior Unsecured"},
-    {"issuer": "Verizon Communications", "sector": "Telecommunications", "rating": "BBB+", "seniority": "Senior Unsecured"},
-    {"issuer": "T-Mobile US Inc", "sector": "Telecommunications", "rating": "BBB-", "seniority": "Senior Unsecured"},
-    {"issuer": "Charter Communications", "sector": "Telecommunications", "rating": "BB+", "seniority": "Senior Unsecured"},
-    {"issuer": "DISH Network Corp", "sector": "Telecommunications", "rating": "B", "seniority": "Senior Secured"}
+    {"issuer": "Telvana Communications", "sector": "Telecommunications", "rating": "BBB", "seniority": "Senior Unsecured"},
+    {"issuer": "Clearpath Wireless", "sector": "Telecommunications", "rating": "BBB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Skylark Mobile", "sector": "Telecommunications", "rating": "BBB-", "seniority": "Senior Unsecured"},
+    {"issuer": "Cablestone Broadband", "sector": "Telecommunications", "rating": "BB+", "seniority": "Senior Unsecured"},
+    {"issuer": "Orbitrex Satellite TV", "sector": "Telecommunications", "rating": "B", "seniority": "Senior Secured"}
 ]
 
 # Maturity tenor profiles for issuers
@@ -114,6 +119,31 @@ TENOR_PROFILES = [
 ]
 
 
+# Real index OAS levels by rating bucket (bps) are the anchor for the synthetic spreads
+from data.market_snapshots import US_CORPORATE_OAS_BPS
+
+_ANCHOR_BY_NOTCH = {
+    1: US_CORPORATE_OAS_BPS["by_bucket"]["AAA"],
+    3: US_CORPORATE_OAS_BPS["by_bucket"]["AA"],
+    6: US_CORPORATE_OAS_BPS["by_bucket"]["A"],
+    9: US_CORPORATE_OAS_BPS["by_bucket"]["BBB"],
+    12: US_CORPORATE_OAS_BPS["by_bucket"]["BB"],
+    15: US_CORPORATE_OAS_BPS["by_bucket"]["B"],
+    17: 900.0,  # CCC: no anchor used by the demo universe
+}
+
+PLANTED_SHARE = 0.15
+PLANTED_MISPRICINGS: Dict[str, float] = {}
+
+
+def rating_anchor_spread_bps(rating_notch: int) -> float:
+    """Index OAS for the rating bucket, interpolated (log-linear) between bucket midpoints."""
+    knots = sorted(_ANCHOR_BY_NOTCH.items())
+    xs = np.array([k for k, _ in knots], dtype=float)
+    ys = np.log(np.array([v for _, v in knots], dtype=float))
+    return float(np.exp(np.interp(float(rating_notch), xs, ys)))
+
+
 def generate_representative_bond_universe(settlement_date: Optional[date] = None) -> List[Dict[str, Any]]:
     """
     Constructs an institutional universe of 120+ fixed-income securities.
@@ -121,10 +151,11 @@ def generate_representative_bond_universe(settlement_date: Optional[date] = None
     convexity, G-spread against Treasury benchmark, and realistic liquidity metrics.
     """
     if settlement_date is None:
-        settlement_date = date(2026, 9, 1)
+        settlement_date = date(2026, 12, 21)
 
     bench = BenchmarkCurve()
     bonds = []
+    PLANTED_MISPRICINGS.clear()
     
     # Pseudo-random generator with fixed seed for determinism and repeatability
     rng = np.random.RandomState(42)
@@ -149,29 +180,38 @@ def generate_representative_bond_universe(settlement_date: Optional[date] = None
             # Base benchmark yield for this tenor
             bench_yield = bench.get_benchmark_yield(tenor)
 
-            # Realistic credit spread in bps based on rating notch:
-            # AAA ~ 35-55 bps, AA ~ 50-80 bps, A ~ 80-130 bps, BBB ~ 120-210 bps, BB ~ 240-380 bps, B ~ 420-750 bps
-            base_spread_bps = 25.0 + (rating_notch ** 1.85) * 8.5 + (tenor * 2.2)
-            
-            # Sector nuance: Financials & Telecom trade slightly wider, Tech slightly tighter
-            sector_bias = {
-                "Technology": -10.0,
-                "Healthcare": -8.0,
-                "Consumer": 4.0,
-                "Financials": 15.0,
-                "Energy": 18.0,
-                "Industrials": 8.0,
-                "Utilities": -2.0,
-                "Telecommunications": 22.0
-            }.get(sector, 0.0)
+            # Credit spread anchored to the real index OAS for this rating (bps)
+            base_spread_bps = rating_anchor_spread_bps(rating_notch)
+            # Term structure of credit: longer bonds pay a little more (flatter for high yield)
+            if rating_notch <= 10:
+                base_spread_bps += (tenor - 7.0) * 2.5
+            else:
+                base_spread_bps += (tenor - 5.0) * 1.0
+            base_spread_bps = max(15.0, base_spread_bps)
 
-            # Idiosyncratic market noise / mispricing signal component
-            # In real institutional markets, spread volatility scales with credit risk (heteroskedasticity):
-            # AAA noise ~ 6-9 bps, BBB noise ~ 20-30 bps, High Yield B noise ~ 50-80 bps
-            noise_sigma = 5.0 + (rating_notch ** 1.35) * 1.6
+            # Small sector effect, proportional to the spread level
+            sector_bias = {
+                "Technology": -0.05,
+                "Healthcare": -0.04,
+                "Consumer": 0.02,
+                "Financials": 0.06,
+                "Energy": 0.07,
+                "Industrials": 0.03,
+                "Utilities": -0.01,
+                "Telecommunications": 0.08
+            }.get(sector, 0.0) * base_spread_bps
+
+            # Ordinary market noise: grows with credit risk (heteroskedastic)
+            noise_sigma = 3.0 + 0.06 * base_spread_bps
             idiosyncratic_noise = rng.normal(0.0, noise_sigma)
 
-            observed_spread_bps = max(20.0, base_spread_bps + sector_bias + idiosyncratic_noise)
+            # Planted mispricing (ground truth for validation, never stored on the bond)
+            planted_bps = 0.0
+            if rng.uniform() < PLANTED_SHARE:
+                size = max(18.0, 0.30 * base_spread_bps) * rng.uniform(1.0, 1.6)
+                planted_bps = size if rng.uniform() < 0.5 else -size
+
+            observed_spread_bps = max(10.0, base_spread_bps + sector_bias + idiosyncratic_noise + planted_bps)
             market_ytm = bench_yield + (observed_spread_bps / 10000.0)
 
             # Coupon rate set around original issuance par yield with small jitter
@@ -182,8 +222,10 @@ def generate_representative_bond_universe(settlement_date: Optional[date] = None
             maturity_date = settlement_date + timedelta(days=int(tenor * 365.25))
             issue_date = settlement_date - timedelta(days=int(rng.uniform(180, 1200)))
 
-            # ISIN generation (US corporate standard format)
+            # Demo identifier in ISIN-like format (not a real ISIN)
             isin = f"US{isin_counter:09d}"
+            if planted_bps != 0.0:
+                PLANTED_MISPRICINGS[isin] = round(planted_bps, 1)
             isin_counter += 1
 
             # Liquidity characteristics
@@ -271,7 +313,7 @@ def generate_representative_bond_universe(settlement_date: Optional[date] = None
                 "dv01": analytics.dv01,
                 "price_sensitivity": analytics.price_sensitivity,
                 "is_synthetic_demo": True,
-                "data_source": "Representative Institutional Market Simulation"
+                "data_source": "Synthetic demo bond (fictional issuer); benchmark = real US Treasury curve; spread level calibrated to real ICE BofA OAS"
             })
 
     return bonds
@@ -284,7 +326,7 @@ class BondUniverseRepository:
     _instance: Optional["BondUniverseRepository"] = None
 
     def __init__(self, settlement_date: Optional[date] = None):
-        self.settlement_date = settlement_date or date(2026, 9, 1)
+        self.settlement_date = settlement_date or date(2026, 12, 21)
         self.benchmark_curve = BenchmarkCurve()
         self._bonds: List[Dict[str, Any]] = generate_representative_bond_universe(self.settlement_date)
         self._bond_map: Dict[str, Dict[str, Any]] = {b["isin"]: b for b in self._bonds}

@@ -429,3 +429,7 @@ export interface ProvenanceData {
     data_health_score: number;
   };
 }
+
+export type TabId =
+  | 'india' | 'overview' | 'surface3d' | 'screener' | 'analyst' | 'caseStudy'
+  | 'backtest' | 'dataQuality' | 'provenance' | 'validation' | 'marketData';

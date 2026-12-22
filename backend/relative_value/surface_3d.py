@@ -80,9 +80,21 @@ class Surface3DEngine:
             notch_grid = np.linspace(1.0, 16.0, 20)  # AAA (1) to B- (16)
             mesh_dur, mesh_notch = np.meshgrid(dur_grid, notch_grid)
 
-            # Econometric surface calculation based on multi-factor parameters:
-            # Spread ≈ Base + 8.5 * (Notch^1.85) + 2.2 * Dur
-            mesh_z = 25.0 + (mesh_notch ** 1.85) * 8.5 + (mesh_dur * 2.2)
+            # Fitted to the universe itself (robust to outliers via log spreads):
+            # log(Spread) = a + b1*Notch + b2*Notch^2 + c*Duration
+            # Log-quadratic in notch keeps the surface positive and increasing with lower ratings,
+            # matching the real index OAS curve the universe is calibrated to.
+            all_pts = self.bonds
+            n = np.array([b["rating_notch"] for b in all_pts], dtype=float)
+            d = np.array([b["modified_duration"] for b in all_pts], dtype=float)
+            ysp = np.log(np.maximum(5.0, np.array([b["credit_spread_bps"] for b in all_pts], dtype=float)))
+            X = np.column_stack([np.ones_like(n), n, n ** 2, d])
+            coef, *_ = np.linalg.lstsq(X, ysp, rcond=None)
+            if coef[1] + 2 * coef[2] * 16.0 <= 0:  # guarantee monotone in notch across the grid
+                X = np.column_stack([np.ones_like(n), n, d])
+                c3, *_ = np.linalg.lstsq(X, ysp, rcond=None)
+                coef = np.array([c3[0], max(c3[1], 1e-3), 0.0, c3[2]])
+            mesh_z = np.exp(coef[0] + coef[1] * mesh_notch + coef[2] * mesh_notch ** 2 + coef[3] * mesh_dur)
 
             return {
                 "surface_mode": "spread_surface",

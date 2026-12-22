@@ -157,7 +157,7 @@ export const AnalystCaseStudyView: React.FC<AnalystCaseStudyViewProps> = ({
         <header className="border-b-2 border-graphite-900 pb-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-500 uppercase tracking-wider">
             <div>Institutional Fixed-Income Research • Relative Value Group</div>
-            <div>Date: September 7, 2026 • Document ID: RV-MEMO-2026-0907</div>
+            <div>Market data: 21 Dec 2026 • Demo memo on a fictional issuer</div>
           </div>
 
           <div>
@@ -168,7 +168,7 @@ export const AnalystCaseStudyView: React.FC<AnalystCaseStudyViewProps> = ({
               {bond.issuer} {bond.coupon_pct.toFixed(2)}% {bond.maturity_date.slice(0, 4)}
             </h1>
             <div className="text-xs font-mono text-slate-600 mt-1">
-              ISIN: <strong className="text-graphite-900 font-semibold">{bond.isin}</strong> • CUSIP: 58933YAK7 • Rating: {bond.rating} (Moody's A1 / S&P A+) • Sector: {bond.sector}
+              ISIN: <strong className="text-graphite-900 font-semibold">{bond.isin}</strong> • Rating: {bond.rating} • Sector: {bond.sector}
             </div>
           </div>
 
@@ -178,7 +178,7 @@ export const AnalystCaseStudyView: React.FC<AnalystCaseStudyViewProps> = ({
               Research Question
             </span>
             <p className="text-sm md:text-base font-serif italic text-graphite-900 font-medium leading-snug">
-              "Is the current spread compensation attractive relative to comparable healthcare investment-grade bonds?"
+              "Is the current spread compensation attractive relative to comparable {bond.sector.toLowerCase()} bonds of similar rating and duration?"
             </p>
           </div>
 
@@ -274,7 +274,7 @@ export const AnalystCaseStudyView: React.FC<AnalystCaseStudyViewProps> = ({
           </div>
 
           <p className="text-xs text-graphite-800 leading-relaxed">
-            The target issue trades at a spread concession against all high-grade pharmaceutical and healthcare issuers with comparable duration and credit quality ratings (A1/A+).
+            How the target compares with the closest bonds by rating, sector, duration and liquidity.
           </p>
 
           <div className="overflow-x-auto">
@@ -435,7 +435,7 @@ export const AnalystCaseStudyView: React.FC<AnalystCaseStudyViewProps> = ({
               <span className="text-base font-bold text-graphite-900 mt-0.5 block">
                 ${liquidity_analysis.quoted_bid_ask_spread_pts.toFixed(3)} pts
               </span>
-              <span className="text-[10px] text-slate-500">Observed TRACE average</span>
+              <span className="text-[10px] text-slate-500">Simulated average volume</span>
             </div>
 
             <div className="p-3 bg-surfaceSubtle border border-borderLight rounded-xs">
@@ -602,33 +602,33 @@ export const AnalystCaseStudyView: React.FC<AnalystCaseStudyViewProps> = ({
           </div>
 
           <p className="text-xs text-graphite-800 leading-relaxed">
-            All econometric parameters, spreads, and term structure estimates are traceable back to underlying TRACE trades and Treasury curves. 
-            No proprietary black-box signals or look-ahead biases are permitted in institutional relative value models.
+            The benchmark is the real US Treasury par curve (21 Dec 2026) and spread levels are calibrated to real index spreads by rating.
+            The issuer and bond are fictional demo data, so this memo shows the research method, not a live recommendation. {backtest_evidence.empirical_finding}
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
             <div className="p-2.5 bg-surfaceSubtle border border-borderLight rounded-xs">
-              <span className="text-[10px] uppercase text-slate-500">Backtest Walk-Forward Hit Rate</span>
+              <span className="text-[10px] uppercase text-slate-500">Model precision (planted test)</span>
               <div className="text-base font-bold text-graphite-900 mt-0.5">
                 {(backtest_evidence.compression_hit_rate_pct).toFixed(1)}%
               </div>
-              <div className="text-[10.5px] text-slate-500">60-day out-of-sample reversion</div>
+              <div className="text-[10.5px] text-slate-500">Share of flags that were real mispricings</div>
             </div>
 
             <div className="p-2.5 bg-surfaceSubtle border border-borderLight rounded-xs">
-              <span className="text-[10px] uppercase text-slate-500">Look-Ahead Bias Audit</span>
+              <span className="text-[10px] uppercase text-slate-500">Answers hidden from model</span>
               <div className="text-base font-bold text-fin-pos mt-0.5">
-                VERIFIED ZERO
+                YES
               </div>
-              <div className="text-[10.5px] text-slate-500">Strict as-of point-in-time cross-validation</div>
+              <div className="text-[10.5px] text-slate-500">Planted sizes are stored outside the bond records</div>
             </div>
 
             <div className="p-2.5 bg-surfaceSubtle border border-borderLight rounded-xs">
               <span className="text-[10px] uppercase text-slate-500">Analytical Recommendation</span>
               <div className="text-base font-bold text-graphite-900 mt-0.5">
-                RELATIVE VALUE OPPORTUNITY
+                {bond.classification}
               </div>
-              <div className="text-[10.5px] text-slate-500">Duration-hedged substitution candidate</div>
+              <div className="text-[10.5px] text-slate-500">Model view, for a demo bond</div>
             </div>
           </div>
         </section>

@@ -12,7 +12,7 @@ import {
   Database,
   TrendingUp
 } from 'lucide-react';
-import { OverviewData, BondSummary } from '../types';
+import { OverviewData, BondSummary, TabId } from '../types';
 
 interface DashboardOverviewProps {
   data: OverviewData | null;
@@ -20,7 +20,7 @@ interface DashboardOverviewProps {
   loading: boolean;
   selectedBondIsin?: string | null;
   onSelectBond: (isin: string) => void;
-  onNavigateTab: (tab: 'surface3d' | 'screener' | 'analyst' | 'backtest' | 'dataQuality' | 'caseStudy' | 'provenance') => void;
+  onNavigateTab: (tab: TabId) => void;
 }
 
 type SortField = 
@@ -122,7 +122,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
       <div className="flex items-center justify-center h-[65vh]">
         <div className="flex flex-col items-center space-y-2 text-slate-500 font-mono text-xs">
           <div className="w-5 h-5 border-2 border-navy-900 border-t-transparent rounded-full animate-spin" />
-          <span>Synthesizing cross-sectional fixed-income universe...</span>
+          <span>Loading the bond universe...</span>
         </div>
       </div>
     );
@@ -151,13 +151,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </div>
 
         <div className="flex items-center space-x-2 text-[11px] font-mono text-slate-500">
-          <span className="flex items-center space-x-1 text-fin-pos font-semibold">
+          <span className="flex items-center space-x-1 text-amber-800 font-semibold">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>AUDITED CANONICAL DATASET</span>
+            <span>Demo bonds · real Treasury curve & spread levels</span>
           </span>
           <span className="text-borderDark">|</span>
-          <span>As-of: <strong className="text-graphite-900 font-medium">2026-09-07</strong></span>
+          <span>Market data as of <strong className="text-graphite-900 font-medium">21 Dec 2026</strong></span>
         </div>
+      </div>
+
+      <div className="border border-amber-200 bg-amber-50/70 rounded-xs px-4 py-2.5 text-[12px] text-amber-900 leading-relaxed">
+        <strong>What is real and what is simulated.</strong> The benchmark is the real US Treasury par curve (treasury.gov, 21 Dec 2026) and
+        spread levels by rating are calibrated to real ICE BofA index spreads (FRED, 18 Dec 2026). The 204 bonds and their 60 issuers are
+        fictional, and a known set of mispricings was planted so the model can be tested honestly. See <button onClick={() => onNavigateTab('validation')} className="underline font-semibold">Validation</button> for how often it finds them.
       </div>
 
       {/* ========================================================================= */}

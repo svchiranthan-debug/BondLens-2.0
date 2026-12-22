@@ -62,7 +62,7 @@ def test_z_spread_vs_spot_curve():
     settlement = date(2026, 9, 1)
     maturity = date(2036, 9, 1)  # 10Y bond
     coupon_rate = 0.055
-    target_dirty = 101.50
+    target_dirty = 98.50  # re-based to the real 21-Dec-2026 Treasury curve (10Y = 5.02%)
     
     cfs, _ = generate_cash_flows(settlement, maturity, coupon_rate, frequency=2)
     

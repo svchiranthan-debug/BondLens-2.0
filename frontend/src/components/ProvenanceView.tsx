@@ -163,7 +163,7 @@ export const ProvenanceView: React.FC<ProvenanceViewProps> = ({
 
           <div className="flex items-center space-x-1.5 text-fin-pos text-[11px]">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span className="font-semibold">ALL METRICS MATHEMATICALLY AUDITED (100%)</span>
+            <span className="font-semibold">Every metric traced to its inputs and formula</span>
           </div>
         </div>
       </div>
@@ -230,7 +230,7 @@ export const ProvenanceView: React.FC<ProvenanceViewProps> = ({
         </div>
 
         <div className="text-[11px] text-slate-500">
-          Showing <strong className="text-graphite-900">{filteredItems.length}</strong> audited metrics
+          Showing <strong className="text-graphite-900">{filteredItems.length}</strong> traced metrics
         </div>
       </div>
 

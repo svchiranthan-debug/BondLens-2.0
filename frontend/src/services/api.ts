@@ -12,8 +12,10 @@ import {
   ProvenanceData
 } from '../types';
 
+// In production the API and the app are served by the same FastAPI service, so the
+// default is same-origin. Set VITE_API_BASE_URL to point the app at another API.
 const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '') + '/api';
+  (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '')).replace(/\/$/, '') + '/api';
 
 export async function fetchOverview(): Promise<OverviewData> {
   const res = await fetch(`${API_BASE_URL}/overview`);
@@ -129,4 +131,28 @@ export async function fetchProvenance(isin?: string): Promise<ProvenanceData> {
   const res = await fetch(url);
   if (!res.ok) throw new Error('Failed to fetch methodology and data provenance');
   return res.json();
+}
+
+
+export async function fetchValidation(threshold = 1.65): Promise<any> {
+  const res = await fetch(`${API_BASE_URL}/validation?threshold=${threshold}`);
+  if (!res.ok) throw new Error('Failed to fetch validation');
+  return res.json();
+}
+
+export async function fetchMarketData(): Promise<any> {
+  const res = await fetch(`${API_BASE_URL}/market-data`);
+  if (!res.ok) throw new Error('Failed to fetch market data');
+  return res.json();
+}
+
+export async function checkIndiaBond(payload: Record<string, unknown>): Promise<any> {
+  const res = await fetch(`${API_BASE_URL}/india/check-bond`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Check the inputs and try again');
+  return body;
 }

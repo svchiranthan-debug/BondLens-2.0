@@ -26,7 +26,7 @@ export const Surface3DView: React.FC<Surface3DViewProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   // Surface mode: "rv_score_surface" (X=Duration, Y=Credit Spread, Z=RV Score) is default institutional view
-  const [surfaceMode, setSurfaceMode] = useState<'rv_score_surface' | 'spread_surface'>('rv_score_surface');
+  const [surfaceMode, setSurfaceMode] = useState<'rv_score_surface' | 'spread_surface'>('spread_surface');
 
   // Locally selected point fallback
   const [selectedPoint, setSelectedPoint] = useState<any | null>(null);
@@ -175,6 +175,8 @@ export const Surface3DView: React.FC<Surface3DViewProps> = ({
     traces.push({
       type: 'scatter3d',
       mode: 'markers',
+      name: 'Bonds',
+      showlegend: false,
       x,
       y,
       z,
@@ -415,6 +417,7 @@ export const Surface3DView: React.FC<Surface3DViewProps> = ({
                 paper_bgcolor: '#FFFFFF',
                 plot_bgcolor: '#FFFFFF',
                 margin: { l: 10, r: 10, b: 10, t: 10 },
+                showlegend: false,
                 scene: {
                   xaxis: {
                     title: { 
@@ -456,7 +459,7 @@ export const Surface3DView: React.FC<Surface3DViewProps> = ({
               }}
               config={{
                 responsive: true,
-                displayModeBar: true,
+                displayModeBar: false,
                 modeBarButtonsToRemove: ['resetCameraDefault3d'],
                 displaylogo: false
               }}

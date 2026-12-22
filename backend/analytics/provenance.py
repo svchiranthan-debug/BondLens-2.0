@@ -266,7 +266,7 @@ class DataProvenanceEngine:
             "validation_methodology": "Non-linear rating notch distance scaling (N^1.85) to prevent equating 2 notches in AAA with 2 notches in High Yield.",
             "potential_biases": [
                 "Desk Heuristic Weights: Feature weights (30% rating, 25% duration, 25% sector, 10% liquidity, 10% maturity) are desk parameters, not econometric maximum-likelihood estimators.",
-                "Business Model Heterogeneity: Two healthcare companies (e.g. Merck pharmaceuticals vs UnitedHealth health insurance) have structurally different operational risk profiles despite identical A+ ratings."
+                "Business Model Heterogeneity: Two healthcare companies (e.g. a drug maker vs a health insurer) have structurally different operational risk profiles despite identical A+ ratings."
             ],
             "statistical_meaningfulness": "Effective quantitative peer discovery filter, but requires qualitative credit analyst verification of business model parity.",
             "reproducible_python": (

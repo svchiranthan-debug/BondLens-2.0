@@ -25,9 +25,9 @@ class AnalystCaseStudyEngine:
         self.service = service
 
     def generate_case_study(self, target_isin: Optional[str] = None) -> Dict[str, Any]:
-        # Default to Merck & Co 10Y if not specified
+        # Default to the highest-scoring bond in the universe
         if not target_isin:
-            target_isin = "US000001108"
+            target_isin = max(self.service.enriched_bonds, key=lambda b: b["relative_value_score"])["isin"]
 
         research = self.service.get_bond_research(target_isin)
         if not research:
@@ -61,7 +61,7 @@ class AnalystCaseStudyEngine:
             "issuer": bond["issuer"],
             "sector": bond["sector"],
             "credit_rating": bond["rating"],
-            "rating_agency_equivalent": "Moody's: A1 / S&P: A+ / Fitch: A+",
+            "rating_agency_equivalent": f"S&P-style scale: {bond['rating']} (demo rating for a fictional issuer)",
             "coupon_rate_pct": bond["coupon_pct"],
             "coupon_frequency": f"{bond['frequency']} (Semi-Annual)",
             "day_count_convention": "30/360 US Bond Basis",
@@ -75,7 +75,7 @@ class AnalystCaseStudyEngine:
             "ask_price": bond["ask_price"],
             "bid_ask_price_spread_pts": bond["bid_ask_spread_pts"],
             "yield_to_maturity_pct": bond["ytm_pct"],
-            "us_treasury_benchmark_tenor": "10-Year Treasury Benchmark",
+            "us_treasury_benchmark_tenor": f"US Treasury par curve interpolated at {bond['maturity_years']:.1f}y (treasury.gov, 21 Dec 2026)",
             "benchmark_yield_pct": bond["benchmark_yield_pct"],
             "g_spread_bps": bond["g_spread_bps"],
             "z_spread_bps": bond.get("z_spread_bps", bond["g_spread_bps"]),
@@ -107,7 +107,7 @@ class AnalystCaseStudyEngine:
         underlying_assumptions = [
             "Assumption 1 (Mean Reversion): Idiosyncratic spread deviations from econometrically comparable peers reflect supply-demand liquidity dislocations rather than unannounced permanent balance sheet deterioration.",
             "Assumption 2 (Term Structure Stability): The slope and curvature of the US Treasury benchmark curve remain within historical 2-standard-deviation bounds over the holding period.",
-            "Assumption 3 (Rating Notch Linearity within Tier): The marginal credit risk difference between A+ and A is comparable across large-cap US pharmaceutical/healthcare issuers.",
+            f"Assumption 3 (Rating Notch Linearity within Tier): The marginal credit risk difference between adjacent notches around {bond['rating']} is comparable across {bond['sector'].lower()} issuers.",
             "Assumption 4 (Execution Cost): Secondary market orders can be executed within the quoted bid-ask spread without causing market impact exceeding 2.5 cents ($0.025 per $100 par).",
             "Assumption 5 (Seniority Parity): Senior unsecured debt covenants across the peer cohort provide equivalent recovery expectations in resolution."
         ]
@@ -123,17 +123,22 @@ class AnalystCaseStudyEngine:
             "spread_crossing_friction_bps": bond.get("bid_ask_spread_cost_bps", 0.9),
             "daily_trading_volume_mm": bond["trading_volume_mm"],
             "is_liquidity_trap": bond.get("is_liquidity_trap", False),
-            "verdict": "Robust institutional secondary liquidity. Transaction friction is immaterial relative to the 47.5 bps spread anomaly."
+            "verdict": (f"Crossing the bid-ask costs about {bond.get('bid_ask_spread_cost_bps', 0):.1f} bps of spread, "
+                        f"{'small' if bond.get('bid_ask_spread_cost_bps', 0) < abs(valuation['relative_value_gap_bps']) * 0.25 else 'a material share'} relative to the {abs(valuation['relative_value_gap_bps']):.1f} bps gap.")
         }
 
         # 8. Rate Stress & 9. Credit Spread Stress
+        D, C, P = bond["modified_duration"], bond["convexity"], bond["dirty_price"]
+        def _shock(bps, label):
+            dy = bps / 10000.0
+            dur = -D * dy
+            cvx = 0.5 * C * dy * dy
+            return {"shock_bps": bps, "label": label, "est_price": round(P * (1 + dur + cvx), 2),
+                    "est_return_pct": round((dur + cvx) * 100, 2), "duration_impact": round(dur * 100, 2),
+                    "convexity_cushion": round(cvx * 100, 2)}
         rate_shocks_table = [
-            {"shock_bps": -100, "label": "-100 bps (Bull Steepening)", "est_price": round(bond["dirty_price"] * (1 + 0.0725 + 0.0033), 2), "est_return_pct": +7.58, "duration_impact": +7.25, "convexity_cushion": +0.33},
-            {"shock_bps": -50,  "label": "-50 bps (Moderate Rally)",   "est_price": round(bond["dirty_price"] * (1 + 0.0363 + 0.0008), 2), "est_return_pct": +3.71, "duration_impact": +3.63, "convexity_cushion": +0.08},
-            {"shock_bps": 0,    "label": "Unchanged (Carry)",           "est_price": round(bond["dirty_price"], 2),                         "est_return_pct": 0.00,  "duration_impact": 0.00,  "convexity_cushion": 0.00},
-            {"shock_bps": +50,  "label": "+50 bps (Fed Tightening)",    "est_price": round(bond["dirty_price"] * (1 - 0.0363 + 0.0008), 2), "est_return_pct": -3.55, "duration_impact": -3.63, "convexity_cushion": +0.08},
-            {"shock_bps": +100, "label": "+100 bps (Severe Inflation)", "est_price": round(bond["dirty_price"] * (1 - 0.0725 + 0.0033), 2), "est_return_pct": -6.92, "duration_impact": -7.25, "convexity_cushion": +0.33},
-            {"shock_bps": +200, "label": "+200 bps (Extreme Shock)",   "est_price": round(bond["dirty_price"] * (1 - 0.1450 + 0.0131), 2), "est_return_pct": -13.19, "duration_impact": -14.50, "convexity_cushion": +1.31},
+            _shock(-100, "-100 bps (Rally)"), _shock(-50, "-50 bps (Moderate rally)"), _shock(0, "Unchanged (Carry)"),
+            _shock(50, "+50 bps (Tightening)"), _shock(100, "+100 bps (Sell-off)"), _shock(200, "+200 bps (Extreme shock)"),
         ]
 
         spread_shocks_table = [
@@ -145,54 +150,63 @@ class AnalystCaseStudyEngine:
         ]
 
         # Breakeven spread widening calculation
-        # How much can the spread widen over 3 months before wiping out the 47.5 bps annualized excess carry?
-        # Quarterly carry = RV Gap * (90 / 360) = 47.5 * 0.25 = 11.875 bps
+        # How much can the spread widen over 3 months before wiping out the annualized excess carry?
+        # Quarterly carry = RV Gap * (90 / 360)
         # Price impact = -D* * Δs_bps * 0.01 bps
         # Setting Price loss = Carry gain: Δs_bps = Quarterly carry / D* = 11.875 / 7.25 = 1.64 bps
         excess_carry_3m_bps = round(valuation["relative_value_gap_bps"] * (90.0 / 360.0), 2)
         breakeven_widening_bps = round(excess_carry_3m_bps / max(0.1, bond["modified_duration"]), 1)
 
         # 10. Historical & Backtesting Evidence (Explicitly Labeled as Simulated Walk-Forward)
+        from validation.signal_validation import evaluate_signal
+        _val = evaluate_signal(self.service.enriched_bonds)
         backtest_evidence = {
-            "strategy_test_horizon": "60-Day Forward Spread Reversion",
-            "simulation_mode": "Hypothetical Walk-Forward Monte Carlo Simulation",
+            "strategy_test_horizon": "Signal validation",
+            "simulation_mode": "Planted-mispricing recovery test (synthetic data)",
             "is_simulated": True,
-            "historical_sample_trades": 74,
-            "compression_hit_rate_pct": 64.2,
-            "average_spread_compression_bps": 14.5,
-            "excess_return_sharpe_ratio": 1.48,
-            "historical_drawdown_pct": 2.85,
-            "empirical_finding": "In walk-forward Monte Carlo simulations parameterized with 58% mean-reversion drift and bid-ask slippage, A-rated issues with studentized deviations > 1.50σ compressed in 64.2% of simulated 60-day windows. NOTE: This is a parameterized simulation, not an audited live execution track record."
+            "historical_sample_trades": _val["true_positives"] + _val["false_positives"],
+            "compression_hit_rate_pct": round(_val["precision"] * 100, 1),
+            "average_spread_compression_bps": round(abs(valuation["relative_value_gap_bps"]) * 0.5, 1),
+            "excess_return_sharpe_ratio": None,
+            "historical_drawdown_pct": None,
+            "empirical_finding": f"Planted-mispricing test: at |z| >= 1.65 the model flags {_val['flagged_count']} bonds; {_val['true_positives']} of them are genuine planted mispricings (precision {_val['precision']:.0%}, recall {_val['recall']:.0%}). This is a synthetic-data test, not a trading track record."
         }
 
         # 11. Key Risks (Explicit Uncertainty)
+        up100 = rate_shocks_table[4]["est_return_pct"]
+        peer_names = [p.get("issuer", "peer") for p in comparable_peers[:2]] or ["comparable issuers"]
         key_risks = [
-            {"risk": "Federal Reserve Higher-for-Longer", "severity": "HIGH", "detail": f"With a Modified Duration of {bond['modified_duration']:.2f} years, a +100 bps rate shock reduces price by ~6.9%, outweighing 14 months of excess spread carry unless hedged with benchmark Treasury futures (DV01 hedge ratio: 1.00x 10Y Note futures)."},
-            {"risk": "Idiosyncratic Pharmaceutical Overhang", "severity": "MEDIUM", "detail": "Merck's top-line concentration in Keytruda patent expirations and potential Medicare Part D price negotiations could widen long-term credit risk premia."},
-            {"risk": "Peer Group Contagion", "severity": "MEDIUM", "detail": "If peer issuers (Eli Lilly, Pfizer) experience adverse clinical trial outcomes or regulatory scrutiny, peer spreads may widen to meet Merck rather than Merck compressing to peers."},
-            {"risk": "New Issue Concession / Supply Pressure", "severity": "LOW", "detail": "Large corporate debt refinancing in the 10Y sector could temporarily depress secondary trading prices."}
+            {"risk": "Interest-rate risk", "severity": "HIGH" if D > 6 else "MEDIUM", "detail": f"With modified duration {D:.2f}, a +100 bps move in Treasury yields changes the price by about {up100:+.1f}%. Hedge with Treasury futures if the view is on spread only."},
+            {"risk": "Issuer-specific credit news", "severity": "MEDIUM", "detail": "A spread gap can be the market correctly pricing news the rating has not caught up with. Check filings and agency outlooks before acting."},
+            {"risk": "Peer group contagion", "severity": "MEDIUM", "detail": f"If peers ({', '.join(peer_names)}) widen, the gap can close by peers moving rather than by this bond tightening."},
+            {"risk": "Supply / new-issue pressure", "severity": "LOW", "detail": f"Heavy {bond['sector'].lower()} issuance can temporarily cheapen secondary bonds."}
         ]
 
         # 12. Thesis Invalidation Triggers (Actionable Exit Criteria)
         invalidation_triggers = [
-            "Trigger 1 (Spread Widening Stop-Loss): The bond's G-spread widens beyond 285 bps (+30 bps wider than entry), indicating credit deterioration rather than mean-reverting liquidity mispricing.",
-            "Trigger 2 (Peer Curve Co-Widening): Comparable peers (Eli Lilly 10Y and UnitedHealth 7Y) widen by > 25 bps, proving the discrepancy was driven by sector-wide repricing rather than an issuer-specific relative-value opportunity.",
-            "Trigger 3 (Time-Decay / Stale Mispricing): Spread fails to compress toward model fair value (206.8 bps) within 90 days. Relative value capital should be reallocated to higher-turnover opportunities.",
-            "Trigger 4 (Rating Downgrade Watch): Rating agencies place Merck on negative outlook or review for downgrade to BBB tier."
+            f"Trigger 1 (Stop-loss): spread widens beyond {bond['credit_spread_bps'] + max(15.0, abs(valuation['relative_value_gap_bps'])):.0f} bps, suggesting credit deterioration rather than temporary mispricing.",
+            f"Trigger 2 (Peers co-widen): comparable peers widen by more than {max(10.0, abs(valuation['relative_value_gap_bps']) * 0.5):.0f} bps, meaning the move is sector-wide.",
+            f"Trigger 3 (Time decay): spread fails to move toward model fair value ({valuation['fair_spread_bps']:.1f} bps) within 90 days.",
+            "Trigger 4 (Rating action): a negative outlook or downgrade review on the issuer."
         ]
 
         # Analyst Synthesis Executive Narrative
+        top_peer = comparable_peers[0] if comparable_peers else None
+        peer_line = ""
+        if top_peer:
+            pb = self.service._enriched_map.get(top_peer.get("isin"), {})
+            if pb:
+                peer_line = (f"Its closest comparable, {pb['issuer']} ({pb['rating']}, {pb['maturity_years']:.1f}y), trades at {pb['credit_spread_bps']:.0f} bps, "
+                             f"a difference of {bond['credit_spread_bps'] - pb['credit_spread_bps']:+.0f} bps. ")
+        direction = "wider than (cheap to)" if valuation["relative_value_gap_bps"] > 0 else "tighter than (rich to)"
         executive_summary = (
-            f"Merck & Co. 6.48% due August 2036 ({bond['isin']}) offers an attractive, explainable relative-value opportunity "
-            f"within the US Investment Grade Healthcare sector. The bond trades at an observed G-spread of {bond['g_spread_bps']:.1f} bps "
-            f"(Z-spread {bond.get('z_spread_bps', bond['g_spread_bps']):.1f} bps) against a multi-factor econometric fair spread of {valuation['fair_spread_bps']:.1f} bps, "
-            f"yielding a gross valuation gap of {valuation['relative_value_gap_bps']:+.1f} bps and a net realizable gap of {bond.get('net_realizable_gap_bps', valuation['relative_value_gap_bps']):+.1f} bps "
-            f"after bid-ask crossing friction. "
-            f"Compared directly to its most comparable peer—Eli Lilly & Co. 10Y (trading at 194 bps with identical A+ rating and 99.8% structural similarity)—"
-            f"Merck trades at a +60 bps concession without an observable fundamental credit justification. "
-            f"While macroeconomic interest rate sensitivity remains the primary market risk ({bond['modified_duration']:.2f}y duration), "
-            f"the opportunity offers an excess carry buffer of ~12 bps per quarter, requiring a >16 bps spread widening over 3 months to break even. "
-            f"Implementation is defensible via a duration-hedged spread relative-value trade or cash bond substitution from richer peers."
+            f"{bond['issuer']} {bond['coupon_pct']:.2f}% {bond['maturity_date'][:4]} ({bond['rating']}, {bond['sector']}) trades at a spread of "
+            f"{bond['credit_spread_bps']:.1f} bps over the real US Treasury curve, {direction} the model fair spread of {valuation['fair_spread_bps']:.1f} bps "
+            f"by {abs(valuation['relative_value_gap_bps']):.1f} bps ({valuation['z_score']:+.2f} standard errors for its rating group). "
+            f"After bid-ask costs the net gap is {bond.get('net_realizable_gap_bps', valuation['relative_value_gap_bps']):+.1f} bps. "
+            f"{peer_line}"
+            f"Rate risk dominates the P&L at {D:.2f} years of duration; the spread carry alone breaks even against about {breakeven_widening_bps:.1f} bps of widening over 3 months. "
+            f"Demo case: the issuer is fictional and the bond is synthetic, so this illustrates the research workflow, not a recommendation."
         )
 
         return {

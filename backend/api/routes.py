@@ -178,3 +178,56 @@ def update_scoring_weights(weights: ScoringWeightsRequest):
     service._enrich_universe()
     service.surface_engine.bonds = service.enriched_bonds
     return {"status": "SUCCESS", "updated_weights": w_dict}
+
+
+# ---------------------------------------------------------------------------------------
+# New for the Global FinTech Innovation Challenge 2026
+# ---------------------------------------------------------------------------------------
+from datetime import date as _date
+from data.market_snapshots import snapshot_catalog, US_TREASURY_PAR_CURVE, US_CORPORATE_OAS_BPS, INDIA_MARKET
+
+
+@router.get("/market-data")
+def get_market_data():
+    """Every real market input used by the app, with source and as-of date."""
+    return {
+        "catalog": snapshot_catalog(),
+        "us_treasury": US_TREASURY_PAR_CURVE,
+        "us_corporate_oas_bps": US_CORPORATE_OAS_BPS,
+        "india": {**INDIA_MARKET, "corporate_yields": {k: {str(t): v for t, v in d.items()} for k, d in INDIA_MARKET["corporate_yields"].items()}},
+        "synthetic_universe": {
+            "is_synthetic": True,
+            "description": "204 demo bonds from 60 fictional issuers. Benchmark yields are real; spread levels are calibrated to real index OAS by rating; individual bonds, prices and issuers are simulated.",
+        },
+    }
+
+
+@router.get("/validation")
+def get_signal_validation(threshold: float = Query(1.65, ge=0.5, le=3.0)):
+    from validation.signal_validation import evaluate_signal
+    service = PlatformAnalyticsService.get_instance()
+    return evaluate_signal(service.enriched_bonds, threshold)
+
+
+class RetailCheckRequest(BaseModel):
+    rating: str = Field("AA", description="CRISIL/ICRA/CARE style rating, AAA to BBB-")
+    coupon_pct: float = Field(9.5, gt=0, lt=40)
+    frequency: str = Field("annual", description="annual | semi-annual | quarterly | monthly | cumulative")
+    maturity_date: _date = Field(_date(2029, 12, 22))
+    price_per_bond: float = Field(10000.0, gt=0)
+    face_value: float = Field(10000.0, gt=0)
+    units: int = Field(10, ge=1, le=100000)
+    tax_slab_pct: float = Field(30.0, ge=0, le=40)
+    secured: bool = True
+    listed: bool = True
+
+
+@router.post("/india/check-bond")
+def india_check_bond(req: RetailCheckRequest):
+    from india.retail_checker import check_bond, CheckerInput, FREQ_MAP
+    if req.frequency not in FREQ_MAP:
+        raise HTTPException(status_code=422, detail=f"frequency must be one of {', '.join(FREQ_MAP)}")
+    try:
+        return check_bond(CheckerInput(**req.model_dump()))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
